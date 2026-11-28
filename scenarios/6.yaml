@@ -1,4 +1,4 @@
-# Generado por tools/scenarios.py -- clients=3 gw=2 year=2 q1=2 q2=2 img=2 ac=2 lm=3 wm=2 P=2 A=2 K=3 sup=0
+# Generado por tools/scenarios.py -- clients=3 gw=2 year=2 q1=2 q2=2 img=2 ac=2 lm=3 wm=2 P=2 A=2 K=3 sup=3
 services:
   rabbitmq:
     image: tpdist/rabbitmq:latest
@@ -7,7 +7,6 @@ services:
       dockerfile: Dockerfile
     container_name: rabbitmq
     cpus: "2.0"
-    restart: unless-stopped
     environment:
     - RABBITMQ_LOG_LEVELS=error
     healthcheck:
@@ -25,7 +24,6 @@ services:
       context: ./src/
       dockerfile: gateway/Dockerfile
     container_name: gateway_0
-    restart: unless-stopped
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -35,6 +33,7 @@ services:
     - RABBIT_HOST=rabbitmq
     - WORD_PARTITIONS=2
     - Q5_PARTITIONS=3
+    - NODE_NAME=gateway_0
     - PYTHONUNBUFFERED=1
     - STATE_DIR=/state
     - FAILPOINTS=${FP_GATEWAY_0:-}
@@ -44,7 +43,6 @@ services:
     image: tpdist/gateway:latest
     pull_policy: never
     container_name: gateway_1
-    restart: unless-stopped
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -54,6 +52,7 @@ services:
     - RABBIT_HOST=rabbitmq
     - WORD_PARTITIONS=2
     - Q5_PARTITIONS=3
+    - NODE_NAME=gateway_1
     - PYTHONUNBUFFERED=1
     - STATE_DIR=/state
     - FAILPOINTS=${FP_GATEWAY_1:-}
@@ -65,7 +64,6 @@ services:
       context: ./src/
       dockerfile: filters/year_filter/Dockerfile
     container_name: year_filter_0
-    restart: unless-stopped
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -76,13 +74,16 @@ services:
     - Q1_QUEUE=q1_in
     - Q2_QUEUE=q2_in
     - NORM_QUEUE=norm_in
+    - NODE_NAME=year_filter_0
     - PYTHONUNBUFFERED=1
+    - STATE_DIR=/state
     - FAILPOINTS=${FP_YEAR_FILTER_0:-}
+    volumes:
+    - year_filter_0_state:/state
   year_filter_1:
     image: tpdist/year_filter:latest
     pull_policy: never
     container_name: year_filter_1
-    restart: unless-stopped
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -93,15 +94,18 @@ services:
     - Q1_QUEUE=q1_in
     - Q2_QUEUE=q2_in
     - NORM_QUEUE=norm_in
+    - NODE_NAME=year_filter_1
     - PYTHONUNBUFFERED=1
+    - STATE_DIR=/state
     - FAILPOINTS=${FP_YEAR_FILTER_1:-}
+    volumes:
+    - year_filter_1_state:/state
   q1_filter_0:
     image: tpdist/q1_filter:latest
     build:
       context: ./src/
       dockerfile: filters/q1_filter/Dockerfile
     container_name: q1_filter_0
-    restart: unless-stopped
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -109,13 +113,16 @@ services:
     - ID=0
     - MOM_HOST=rabbitmq
     - INPUT_QUEUE=q1_in
+    - NODE_NAME=q1_filter_0
     - PYTHONUNBUFFERED=1
+    - STATE_DIR=/state
     - FAILPOINTS=${FP_Q1_FILTER_0:-}
+    volumes:
+    - q1_filter_0_state:/state
   q1_filter_1:
     image: tpdist/q1_filter:latest
     pull_policy: never
     container_name: q1_filter_1
-    restart: unless-stopped
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -123,15 +130,18 @@ services:
     - ID=1
     - MOM_HOST=rabbitmq
     - INPUT_QUEUE=q1_in
+    - NODE_NAME=q1_filter_1
     - PYTHONUNBUFFERED=1
+    - STATE_DIR=/state
     - FAILPOINTS=${FP_Q1_FILTER_1:-}
+    volumes:
+    - q1_filter_1_state:/state
   q2_filter_0:
     image: tpdist/q2_filter:latest
     build:
       context: ./src/
       dockerfile: filters/q2_filter/Dockerfile
     container_name: q2_filter_0
-    restart: unless-stopped
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -140,13 +150,16 @@ services:
     - MOM_HOST=rabbitmq
     - INPUT_QUEUE=q2_in
     - OUTPUT_QUEUE=img_in
+    - NODE_NAME=q2_filter_0
     - PYTHONUNBUFFERED=1
+    - STATE_DIR=/state
     - FAILPOINTS=${FP_Q2_FILTER_0:-}
+    volumes:
+    - q2_filter_0_state:/state
   q2_filter_1:
     image: tpdist/q2_filter:latest
     pull_policy: never
     container_name: q2_filter_1
-    restart: unless-stopped
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -155,15 +168,18 @@ services:
     - MOM_HOST=rabbitmq
     - INPUT_QUEUE=q2_in
     - OUTPUT_QUEUE=img_in
+    - NODE_NAME=q2_filter_1
     - PYTHONUNBUFFERED=1
+    - STATE_DIR=/state
     - FAILPOINTS=${FP_Q2_FILTER_1:-}
+    volumes:
+    - q2_filter_1_state:/state
   image_getter_0:
     image: tpdist/image_getter:latest
     build:
       context: ./src/
       dockerfile: image/Dockerfile
     container_name: image_getter_0
-    restart: unless-stopped
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -171,13 +187,16 @@ services:
     - ID=0
     - MOM_HOST=rabbitmq
     - INPUT_QUEUE=img_in
+    - NODE_NAME=image_getter_0
     - PYTHONUNBUFFERED=1
+    - STATE_DIR=/state
     - FAILPOINTS=${FP_IMAGE_GETTER_0:-}
+    volumes:
+    - image_getter_0_state:/state
   image_getter_1:
     image: tpdist/image_getter:latest
     pull_policy: never
     container_name: image_getter_1
-    restart: unless-stopped
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -185,15 +204,18 @@ services:
     - ID=1
     - MOM_HOST=rabbitmq
     - INPUT_QUEUE=img_in
+    - NODE_NAME=image_getter_1
     - PYTHONUNBUFFERED=1
+    - STATE_DIR=/state
     - FAILPOINTS=${FP_IMAGE_GETTER_1:-}
+    volumes:
+    - image_getter_1_state:/state
   abstract_cleaner_0:
     image: tpdist/abstract_cleaner:latest
     build:
       context: ./src/
       dockerfile: text_processing/abstract_cleaner/Dockerfile
     container_name: abstract_cleaner_0
-    restart: unless-stopped
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -201,6 +223,7 @@ services:
     - ID=0
     - MOM_HOST=rabbitmq
     - INPUT_QUEUE=norm_in
+    - NODE_NAME=abstract_cleaner_0
     - PYTHONUNBUFFERED=1
     - STATE_DIR=/state
     - FAILPOINTS=${FP_ABSTRACT_CLEANER_0:-}
@@ -210,7 +233,6 @@ services:
     image: tpdist/abstract_cleaner:latest
     pull_policy: never
     container_name: abstract_cleaner_1
-    restart: unless-stopped
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -218,6 +240,7 @@ services:
     - ID=1
     - MOM_HOST=rabbitmq
     - INPUT_QUEUE=norm_in
+    - NODE_NAME=abstract_cleaner_1
     - PYTHONUNBUFFERED=1
     - STATE_DIR=/state
     - FAILPOINTS=${FP_ABSTRACT_CLEANER_1:-}
@@ -229,7 +252,6 @@ services:
       context: ./src/
       dockerfile: text_processing/length_mapper/Dockerfile
     container_name: length_mapper_0
-    restart: unless-stopped
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -239,6 +261,7 @@ services:
     - CLEANER_REPLICAS=2
     - AVG_PARTITIONS=2
     - Q5_PARTITIONS=3
+    - NODE_NAME=length_mapper_0
     - PYTHONUNBUFFERED=1
     - STATE_DIR=/state
     - FAILPOINTS=${FP_LENGTH_MAPPER_0:-}
@@ -248,7 +271,6 @@ services:
     image: tpdist/length_mapper:latest
     pull_policy: never
     container_name: length_mapper_1
-    restart: unless-stopped
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -258,6 +280,7 @@ services:
     - CLEANER_REPLICAS=2
     - AVG_PARTITIONS=2
     - Q5_PARTITIONS=3
+    - NODE_NAME=length_mapper_1
     - PYTHONUNBUFFERED=1
     - STATE_DIR=/state
     - FAILPOINTS=${FP_LENGTH_MAPPER_1:-}
@@ -267,7 +290,6 @@ services:
     image: tpdist/length_mapper:latest
     pull_policy: never
     container_name: length_mapper_2
-    restart: unless-stopped
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -277,6 +299,7 @@ services:
     - CLEANER_REPLICAS=2
     - AVG_PARTITIONS=2
     - Q5_PARTITIONS=3
+    - NODE_NAME=length_mapper_2
     - PYTHONUNBUFFERED=1
     - STATE_DIR=/state
     - FAILPOINTS=${FP_LENGTH_MAPPER_2:-}
@@ -288,7 +311,6 @@ services:
       context: ./src/
       dockerfile: text_processing/avg_reducer/Dockerfile
     container_name: avg_reducer_0
-    restart: unless-stopped
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -297,6 +319,7 @@ services:
     - MOM_HOST=rabbitmq
     - LM_REPLICAS=3
     - Q5_PARTITIONS=3
+    - NODE_NAME=avg_reducer_0
     - PYTHONUNBUFFERED=1
     - STATE_DIR=/state
     - FAILPOINTS=${FP_AVG_REDUCER_0:-}
@@ -306,7 +329,6 @@ services:
     image: tpdist/avg_reducer:latest
     pull_policy: never
     container_name: avg_reducer_1
-    restart: unless-stopped
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -315,6 +337,7 @@ services:
     - MOM_HOST=rabbitmq
     - LM_REPLICAS=3
     - Q5_PARTITIONS=3
+    - NODE_NAME=avg_reducer_1
     - PYTHONUNBUFFERED=1
     - STATE_DIR=/state
     - FAILPOINTS=${FP_AVG_REDUCER_1:-}
@@ -326,7 +349,6 @@ services:
       context: ./src/
       dockerfile: filters/q5_filter/Dockerfile
     container_name: q5_filter_0
-    restart: unless-stopped
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -334,6 +356,7 @@ services:
     - ID=0
     - MOM_HOST=rabbitmq
     - LM_REPLICAS=3
+    - NODE_NAME=q5_filter_0
     - PYTHONUNBUFFERED=1
     - STATE_DIR=/state
     - FAILPOINTS=${FP_Q5_FILTER_0:-}
@@ -343,7 +366,6 @@ services:
     image: tpdist/q5_filter:latest
     pull_policy: never
     container_name: q5_filter_1
-    restart: unless-stopped
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -351,6 +373,7 @@ services:
     - ID=1
     - MOM_HOST=rabbitmq
     - LM_REPLICAS=3
+    - NODE_NAME=q5_filter_1
     - PYTHONUNBUFFERED=1
     - STATE_DIR=/state
     - FAILPOINTS=${FP_Q5_FILTER_1:-}
@@ -360,7 +383,6 @@ services:
     image: tpdist/q5_filter:latest
     pull_policy: never
     container_name: q5_filter_2
-    restart: unless-stopped
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -368,6 +390,7 @@ services:
     - ID=2
     - MOM_HOST=rabbitmq
     - LM_REPLICAS=3
+    - NODE_NAME=q5_filter_2
     - PYTHONUNBUFFERED=1
     - STATE_DIR=/state
     - FAILPOINTS=${FP_Q5_FILTER_2:-}
@@ -379,7 +402,6 @@ services:
       context: ./src/
       dockerfile: text_processing/word_mapper/Dockerfile
     container_name: word_mapper_0
-    restart: unless-stopped
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -388,6 +410,7 @@ services:
     - MOM_HOST=rabbitmq
     - CLEANER_REPLICAS=2
     - WORD_PARTITIONS=2
+    - NODE_NAME=word_mapper_0
     - PYTHONUNBUFFERED=1
     - STATE_DIR=/state
     - FAILPOINTS=${FP_WORD_MAPPER_0:-}
@@ -397,7 +420,6 @@ services:
     image: tpdist/word_mapper:latest
     pull_policy: never
     container_name: word_mapper_1
-    restart: unless-stopped
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -406,6 +428,7 @@ services:
     - MOM_HOST=rabbitmq
     - CLEANER_REPLICAS=2
     - WORD_PARTITIONS=2
+    - NODE_NAME=word_mapper_1
     - PYTHONUNBUFFERED=1
     - STATE_DIR=/state
     - FAILPOINTS=${FP_WORD_MAPPER_1:-}
@@ -417,7 +440,6 @@ services:
       context: ./src/
       dockerfile: text_processing/word_reducer/Dockerfile
     container_name: word_reducer_0
-    restart: unless-stopped
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -425,6 +447,7 @@ services:
     - ID=0
     - MOM_HOST=rabbitmq
     - WM_REPLICAS=2
+    - NODE_NAME=word_reducer_0
     - PYTHONUNBUFFERED=1
     - STATE_DIR=/state
     - FAILPOINTS=${FP_WORD_REDUCER_0:-}
@@ -434,7 +457,6 @@ services:
     image: tpdist/word_reducer:latest
     pull_policy: never
     container_name: word_reducer_1
-    restart: unless-stopped
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -442,6 +464,7 @@ services:
     - ID=1
     - MOM_HOST=rabbitmq
     - WM_REPLICAS=2
+    - NODE_NAME=word_reducer_1
     - PYTHONUNBUFFERED=1
     - STATE_DIR=/state
     - FAILPOINTS=${FP_WORD_REDUCER_1:-}
@@ -453,18 +476,158 @@ services:
       context: ./src/
       dockerfile: text_processing/top_merger/Dockerfile
     container_name: top_merger
-    restart: unless-stopped
     depends_on:
       rabbitmq:
         condition: service_healthy
     environment:
     - MOM_HOST=rabbitmq
     - WORD_PARTITIONS=2
+    - NODE_NAME=top_merger
     - PYTHONUNBUFFERED=1
     - STATE_DIR=/state
     - FAILPOINTS=${FP_TOP_MERGER:-}
     volumes:
     - top_merger_state:/state
+  supervisor_0:
+    image: tpdist/supervisor:latest
+    build:
+      context: ./src/
+      dockerfile: supervisor/Dockerfile
+    container_name: supervisor_0
+    depends_on:
+    - gateway_0
+    - gateway_1
+    - year_filter_0
+    - year_filter_1
+    - q1_filter_0
+    - q1_filter_1
+    - q2_filter_0
+    - q2_filter_1
+    - image_getter_0
+    - image_getter_1
+    - abstract_cleaner_0
+    - abstract_cleaner_1
+    - length_mapper_0
+    - length_mapper_1
+    - length_mapper_2
+    - avg_reducer_0
+    - avg_reducer_1
+    - q5_filter_0
+    - q5_filter_1
+    - q5_filter_2
+    - word_mapper_0
+    - word_mapper_1
+    - word_reducer_0
+    - word_reducer_1
+    - top_merger
+    environment:
+    - SUPERVISOR_ID=0
+    - SUPERVISOR_COUNT=3
+    - MONITORED_NODES=gateway_0,gateway_1,year_filter_0,year_filter_1,q1_filter_0,q1_filter_1,q2_filter_0,q2_filter_1,image_getter_0,image_getter_1,abstract_cleaner_0,abstract_cleaner_1,length_mapper_0,length_mapper_1,length_mapper_2,avg_reducer_0,avg_reducer_1,q5_filter_0,q5_filter_1,q5_filter_2,word_mapper_0,word_mapper_1,word_reducer_0,word_reducer_1,top_merger,supervisor_0,supervisor_1,supervisor_2
+    - HEARTBEAT_PORT=9000
+    - ELECTION_PORT=9001
+    - PING_INTERVAL=1
+    - PING_TIMEOUT=0.5
+    - MISS_LIMIT=3
+    - LEADER_MISS_LIMIT=3
+    - STALL_LIMIT=86400
+    - ELECTION_TIMEOUT=2
+    - COORDINATOR_TIMEOUT=5
+    - PYTHONUNBUFFERED=1
+    volumes:
+    - /var/run/docker.sock:/var/run/docker.sock
+  supervisor_1:
+    image: tpdist/supervisor:latest
+    pull_policy: never
+    container_name: supervisor_1
+    depends_on:
+    - gateway_0
+    - gateway_1
+    - year_filter_0
+    - year_filter_1
+    - q1_filter_0
+    - q1_filter_1
+    - q2_filter_0
+    - q2_filter_1
+    - image_getter_0
+    - image_getter_1
+    - abstract_cleaner_0
+    - abstract_cleaner_1
+    - length_mapper_0
+    - length_mapper_1
+    - length_mapper_2
+    - avg_reducer_0
+    - avg_reducer_1
+    - q5_filter_0
+    - q5_filter_1
+    - q5_filter_2
+    - word_mapper_0
+    - word_mapper_1
+    - word_reducer_0
+    - word_reducer_1
+    - top_merger
+    environment:
+    - SUPERVISOR_ID=1
+    - SUPERVISOR_COUNT=3
+    - MONITORED_NODES=gateway_0,gateway_1,year_filter_0,year_filter_1,q1_filter_0,q1_filter_1,q2_filter_0,q2_filter_1,image_getter_0,image_getter_1,abstract_cleaner_0,abstract_cleaner_1,length_mapper_0,length_mapper_1,length_mapper_2,avg_reducer_0,avg_reducer_1,q5_filter_0,q5_filter_1,q5_filter_2,word_mapper_0,word_mapper_1,word_reducer_0,word_reducer_1,top_merger,supervisor_0,supervisor_1,supervisor_2
+    - HEARTBEAT_PORT=9000
+    - ELECTION_PORT=9001
+    - PING_INTERVAL=1
+    - PING_TIMEOUT=0.5
+    - MISS_LIMIT=3
+    - LEADER_MISS_LIMIT=3
+    - STALL_LIMIT=86400
+    - ELECTION_TIMEOUT=2
+    - COORDINATOR_TIMEOUT=5
+    - PYTHONUNBUFFERED=1
+    volumes:
+    - /var/run/docker.sock:/var/run/docker.sock
+  supervisor_2:
+    image: tpdist/supervisor:latest
+    pull_policy: never
+    container_name: supervisor_2
+    depends_on:
+    - gateway_0
+    - gateway_1
+    - year_filter_0
+    - year_filter_1
+    - q1_filter_0
+    - q1_filter_1
+    - q2_filter_0
+    - q2_filter_1
+    - image_getter_0
+    - image_getter_1
+    - abstract_cleaner_0
+    - abstract_cleaner_1
+    - length_mapper_0
+    - length_mapper_1
+    - length_mapper_2
+    - avg_reducer_0
+    - avg_reducer_1
+    - q5_filter_0
+    - q5_filter_1
+    - q5_filter_2
+    - word_mapper_0
+    - word_mapper_1
+    - word_reducer_0
+    - word_reducer_1
+    - top_merger
+    environment:
+    - SUPERVISOR_ID=2
+    - SUPERVISOR_COUNT=3
+    - MONITORED_NODES=gateway_0,gateway_1,year_filter_0,year_filter_1,q1_filter_0,q1_filter_1,q2_filter_0,q2_filter_1,image_getter_0,image_getter_1,abstract_cleaner_0,abstract_cleaner_1,length_mapper_0,length_mapper_1,length_mapper_2,avg_reducer_0,avg_reducer_1,q5_filter_0,q5_filter_1,q5_filter_2,word_mapper_0,word_mapper_1,word_reducer_0,word_reducer_1,top_merger,supervisor_0,supervisor_1,supervisor_2
+    - HEARTBEAT_PORT=9000
+    - ELECTION_PORT=9001
+    - PING_INTERVAL=1
+    - PING_TIMEOUT=0.5
+    - MISS_LIMIT=3
+    - LEADER_MISS_LIMIT=3
+    - STALL_LIMIT=86400
+    - ELECTION_TIMEOUT=2
+    - COORDINATOR_TIMEOUT=5
+    - PYTHONUNBUFFERED=1
+    volumes:
+    - /var/run/docker.sock:/var/run/docker.sock
   client_0:
     image: tpdist/client:latest
     build:
@@ -482,7 +645,7 @@ services:
     - OUTPUT_DIR=/output/client_0
     - PYTHONUNBUFFERED=1
     volumes:
-    - ./data/sample/small_dataset:/data:ro
+    - ./data/sample/XL_dataset:/data:ro
     - ./output:/output
   client_1:
     image: tpdist/client:latest
@@ -499,7 +662,7 @@ services:
     - OUTPUT_DIR=/output/client_1
     - PYTHONUNBUFFERED=1
     volumes:
-    - ./data/sample/small_dataset:/data:ro
+    - ./data/sample/XL_dataset:/data:ro
     - ./output:/output
   client_2:
     image: tpdist/client:latest
@@ -516,11 +679,19 @@ services:
     - OUTPUT_DIR=/output/client_2
     - PYTHONUNBUFFERED=1
     volumes:
-    - ./data/sample/small_dataset:/data:ro
+    - ./data/sample/XL_dataset:/data:ro
     - ./output:/output
 volumes:
   gateway_0_state:
   gateway_1_state:
+  year_filter_0_state:
+  year_filter_1_state:
+  q1_filter_0_state:
+  q1_filter_1_state:
+  q2_filter_0_state:
+  q2_filter_1_state:
+  image_getter_0_state:
+  image_getter_1_state:
   abstract_cleaner_0_state:
   abstract_cleaner_1_state:
   length_mapper_0_state:

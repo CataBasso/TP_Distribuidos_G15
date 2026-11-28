@@ -20,7 +20,8 @@ class SupervisorConfig:
         self.ping_timeout = env_float("PING_TIMEOUT")
         self.miss_limit = env_int("MISS_LIMIT")                
         self.leader_miss_limit = env_int("LEADER_MISS_LIMIT")
-        self.stall_limit = env_float("STALL_LIMIT")  
+        self.stall_limit = env_float("STALL_LIMIT") 
+        self.restart_grace = float(os.environ.get("RESTART_GRACE", "20")) 
 
         self.election_timeout = env_float("ELECTION_TIMEOUT")
         self.coordinator_timeout = env_float("COORDINATOR_TIMEOUT")

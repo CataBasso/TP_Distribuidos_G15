@@ -181,3 +181,7 @@ test-chaos: build
 	python3 tools/chaos_monkey.py --duration $(or $(DURATION),40) --interval $(or $(INTERVAL),6) $(CHAOS_ARGS) & \
 	python3 tools/verify_output.py --wait --expected data/expected/$(or $(SIZE),small); EXIT_CODE=$$?; \
 	wait; exit $$EXIT_CODE
+
+.PHONY: state
+state:
+	sh tools/state.sh $(C) $(STATE_ARGS)

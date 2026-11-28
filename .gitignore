@@ -4,6 +4,7 @@ __pycache__/
 data/raw/
 data/sample/medium_dataset/
 data/sample/large_dataset/
+data/sample/XL_dataset/
 output/
 logs/
 spool/

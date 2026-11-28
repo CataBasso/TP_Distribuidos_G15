@@ -28,7 +28,7 @@ class Supervisor:
         self.restarter = restarter or Restarter()
         self.responder = HealthResponder(config.node_name, config.heartbeat_port)   # contesta los PING de los demás
         self.election = Election(config.supervisor_id, config.peers, config.election_timeout,config.coordinator_timeout, send=self._send_election)
-        self.node_monitor = Monitor(config.targets, config.miss_limit)   
+        self.node_monitor = Monitor(config.targets, config.miss_limit, config.restart_grace)   
         self.leader_monitor = None           
         self.events = queue.SimpleQueue()     
         self.peer_handlers = {peer_id: PeerHandler(peer_id, self.events) for peer_id in config.peers}
