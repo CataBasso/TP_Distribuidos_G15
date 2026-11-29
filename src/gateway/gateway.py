@@ -100,7 +100,7 @@ class Gateway:
         if self._server is not None:
             self._server.close()
             self._server = None
-        self.journal.store.close()
+        self.journal.shutdown()
         logger.info("gateway_stopped", LogResult.success, "gw_id", self.gw_id)
 
     crash = stop    

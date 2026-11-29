@@ -1,5 +1,6 @@
-from common.ft.store import StateStore
+import threading
 
+from common.ft.store import StateStore
 
 class SessionJournal:
 
@@ -9,6 +10,7 @@ class SessionJournal:
         self.last_n = 0
         self.store = StateStore(directory, self._apply, self._dump, self._load)
         self.store.recover()
+        self.lock = threading.Lock()
 
     #Aplica un registro: open crea la sesión, batch actualiza next, eof guarda el total, reof anota un EOF de resultados, close la borra
     def _apply(self, r):
@@ -43,24 +45,33 @@ class SessionJournal:
 
     #Registra una sesión nueva
     def open(self, n):
-        self.store.commit(["open", n])
+        with self.lock:
+            self.store.commit(["open", n])
 
     #Anota que ya se publicó hasta next_batch - 1 y compacta si corresponde
     def batch(self, n, next_batch):
-        self.store.commit(["batch", n, next_batch])
-        self.store.checkpoint()
+        with self.lock:
+            self.store.commit(["batch", n, next_batch])
+            self.store.checkpoint()
 
     #Anota que se publicó el EOF y compacta si corresponde
     def eof(self, n, total):
-        self.store.commit(["eof", n, total])
+        with self.lock:
+            self.store.commit(["eof", n, total])
 
     #Anota un EOF de resultados (sólo si es nuevo), para no pedirlo de nuevo tras una caída
     def result_eof(self, n, query, origin):
-        if n in self.sessions and origin not in self.sessions[n]["reof"].get(query, ()):
-            self.store.commit(["reof", n, query, origin])
+        with self.lock:
+            if n in self.sessions and origin not in self.sessions[n]["reof"].get(query, ()):
+                self.store.commit(["reof", n, query, origin])
 
     #Borra la sesión terminada o abortada
     def close(self, n):
-        if n in self.sessions:
-            self.store.commit(["close", n])
-            self.store.checkpoint()
+        with self.lock:
+            if n in self.sessions:
+                self.store.commit(["close", n])
+                self.store.checkpoint()
+
+    def shutdown(self):
+        with self.lock:
+            self.store.close()
