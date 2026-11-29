@@ -28,5 +28,5 @@ class Restarter:
         return True
 
     def _command(self, node):
-        return ['docker', 'restart', '-t', str(self.stop_timeout), node]
+        return ['docker', 'start', node]
 

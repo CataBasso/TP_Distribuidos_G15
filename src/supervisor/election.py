@@ -1,28 +1,28 @@
 
 from . import messages
 
-IDLE = "IDLE"                          # no hay elección en curso
-ELECTING = "ELECTING"                  # mandé ELECTION y espero algún OK
-WAITING_COORDINATOR = "WAITING"        # alguien mayor contestó OK: espero su COORDINATOR
-
+IDLE = "IDLE"                         
+ELECTING = "ELECTING"                 
+WAITING_COORDINATOR = "WAITING"        
 
 class Election:
 
     def __init__(self, supervisor_id, peers, election_timeout, coordinator_timeout, send):
         self.id = supervisor_id
-        self.peers = peers                          # {id: nombre} de los OTROS Supervisores
+        self.peers = peers                         
         self.election_timeout = election_timeout
         self.coordinator_timeout = coordinator_timeout
-        self.send = send                            # send(peer_id, mensaje: dict)
+        self.send = send                         
         self.state = IDLE
-        self.leader = None                          # id del líder actual, o None si no se sabe
-        self.deadline = None                        # instante en que vence la espera actual
+        self.leader = None                      
+        self.deadline = None                       
+        self.next_announce = 0.0                  
 
     def start_election(self, now):
         self.state = ELECTING
         higher_peers = self._higher_peers()
         if not higher_peers:
-            self._become_leader()
+            self._become_leader(now)
         else:
             self.deadline = now + self.election_timeout
             for peer_id in higher_peers:
@@ -31,7 +31,10 @@ class Election:
     def on_message(self, message, now):
         if message['type'] == messages.ELECTION:
             self.send(message['id'], messages.ok(self.id))
-            self.start_election(now)
+            if self.is_leader() and self.state == IDLE:
+                self.send(message['id'], messages.coordinator(self.id))
+            else:
+                self.start_election(now)
         elif message['type'] == messages.OK and self.state == ELECTING:
             self.state = WAITING_COORDINATOR
             self.deadline = now + self.coordinator_timeout
@@ -46,9 +49,11 @@ class Election:
  
     def tick(self, now):
         if self.state == ELECTING and now >= self.deadline:
-            self._become_leader()
+            self._become_leader(now)
         if self.state == WAITING_COORDINATOR and now >= self.deadline:
             self.start_election(now)
+        if self.is_leader() and self.state == IDLE and now >= self.next_announce:
+            self._announce(now)
             
     def is_leader(self):
         return self.leader == self.id
@@ -60,9 +65,13 @@ class Election:
                 higher_peers.append(peer_id)
         return higher_peers
 
-    def _become_leader(self):
+    def _become_leader(self, now):
         self.leader = self.id
         self.state = IDLE
         self.deadline = None
+        self._announce(now)
+
+    def _announce(self, now):
         for peer_id in self.peers:
             self.send(peer_id, messages.coordinator(self.id))
+        self.next_announce = now + self.coordinator_timeout / 2

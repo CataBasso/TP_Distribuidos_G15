@@ -1,7 +1,5 @@
 from collections import deque
 
-import pytest
-
 from supervisor import messages
 from supervisor.election import Election, ELECTING, IDLE, WAITING_COORDINATOR
 
@@ -97,7 +95,6 @@ def make_leader(supervisor_id=1, peer_ids=(0, 2)):
     return election, sent
 
 
-@known_limitation
 def test_a_leader_that_gets_an_election_answers_and_announces_itself_again():
     leader, sent = make_leader()
     leader.on_message(messages.election(0), now=3.0)
@@ -105,7 +102,6 @@ def test_a_leader_that_gets_an_election_answers_and_announces_itself_again():
     assert leader.is_leader() and leader.state == IDLE      # sin empezar otra elección
 
 
-@known_limitation
 def test_the_leader_announces_itself_periodically():
     leader, sent = make_leader()
     every = COORDINATOR_TIMEOUT / 2
