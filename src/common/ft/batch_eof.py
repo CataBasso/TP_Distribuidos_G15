@@ -137,6 +137,7 @@ class BatchEof:
         ck = client_key(client_id)
         if ck not in self.aborted:
             self.store.commit(["abort", ck])
+            self.store.checkpoint(force=True)   
 
     def _msg(self, ck, total, ranges, sync=False, client_id=None):
         from common.protocol.messages import control_message
@@ -161,11 +162,14 @@ class BatchEof:
             self.on_complete(client_id, total)       # 1.º publicar el EOF...
             failpoints.hit("after_eof_publish")
         self.store.commit(["done", ck, total])       # 2.º recordar que terminó
+        self.store.checkpoint(force=True)   
         log.info("%s[%d]: cliente %s completo (%d batches)", self.stage, self.replica, client_ids(ck), total)
 
     def checkpoint(self) -> None:
         self.store.checkpoint()
 
+    def close(self) -> None:
+        self.store.close()
 
 def client_ids(ck):
     return parse_client_key(ck)

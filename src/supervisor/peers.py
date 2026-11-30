@@ -69,6 +69,9 @@ class PeerHandler:
         logger.info("peer_connected", LogResult.success, "peer_id", self._peer_id)
         send_queue = queue.Queue()
         with self._lock:
+            if self._closed:
+                _close_socket(sock)
+                return
             previous, self._socket, self._send_queue = self._socket, sock, send_queue
         if previous is not None:                  
             _close_socket(previous)
@@ -119,6 +122,11 @@ class PeerHandler:
     def close(self):
         self._closed = True
         self._stop_event.set()
-        sock = self._socket
+        with self._lock:
+            sock, send_queue = self._socket, self._send_queue
+            self._socket = None
+            self._send_queue = None
+        if send_queue is not None:
+            send_queue.put(None)
         if sock is not None:
             _close_socket(sock)

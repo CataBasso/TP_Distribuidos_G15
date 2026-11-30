@@ -115,7 +115,8 @@ class AccumulatorStage(Stage):
         if ck in self.done or not self.eofs.complete(client_id):
             return
         self.finish(client_id, self.state.get(ck))      
-        self.store.commit(["done", ck])                 
+        self.store.commit(["done", ck])        
+        self.store.checkpoint(True)         
         self.after_release()
 
     #Persiste el abort y libera el estado
@@ -123,6 +124,7 @@ class AccumulatorStage(Stage):
         ck = client_key(client_id)
         if ck not in self.aborted_keys:
             self.store.commit(["abort", ck])
+            self.store.checkpoint(True)   
             self.after_release()
 
     def after_release(self) -> None:

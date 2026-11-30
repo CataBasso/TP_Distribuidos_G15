@@ -4,6 +4,7 @@ import struct
 import zlib
 from pathlib import Path
 
+from common.ft import failpoints
 from common.protocol.external_serializer import deserialize_value, serialize_value
 
 log = logging.getLogger(__name__)
@@ -129,9 +130,11 @@ class Journal:
             f.flush()
             if self.policy != "never":
                 os.fsync(f.fileno())
+        failpoints.hit("before_snapshot_swap")       # el snapshot nuevo existe sólo como .tmp
         os.replace(tmp, self._snap_path)
         if self.policy != "never":
             _fsync_dir(self.dir)
+        failpoints.hit("after_snapshot_swap")        # ya rige el snapshot nuevo, el WAL viejo sigue en disco
         old = self._wal_path(self.gen)
         self.gen = new_gen
         self._open()
