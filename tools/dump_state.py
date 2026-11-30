@@ -1,17 +1,3 @@
-#!/usr/bin/env python3
-"""Muestra en texto el contenido de los snapshots y WAL binarios de una etapa.
-
-Uso (desde la raíz del repo):
-    PYTHONPATH=src python3 tools/dump_state.py <carpeta_o_archivo> [--max-chars N] [--tail N] [--hex]
-
-  <carpeta>   un directorio de estado (se buscan recursivamente snapshot.bin, wal.*.bin y los bloques *.blk del spool de Q5;
-              también se listan los .tmp, .failpoints_fired y los archivos de spool)
-  <archivo>   un snapshot.bin o un wal.<gen>.bin suelto
-
-Es de SOLO LECTURA: no trunca, no borra, no escribe. Para cada archivo dice cuántos bytes
-son registros válidos y cuántos sobran al final (cola rota), que es exactamente lo que
-`Journal.recover()` truncaría al arrancar el nodo.
-"""
 import argparse
 import json
 import struct
@@ -19,7 +5,7 @@ import sys
 import zlib
 from pathlib import Path
 
-from common.protocol.external_serializer import deserialize_value
+from common.protocol.internal import load_record
 
 HDR = struct.Struct(">II")
 
@@ -44,7 +30,7 @@ def frames(data):
             out.append((pos, length, crc, False, "CRC INVALIDO"))
             return out, good
         try:
-            rec = deserialize_value(payload)
+            rec = load_record(payload)
         except Exception as e:
             out.append((pos, length, crc, True, f"NO DESERIALIZA: {e!r}"))
             return out, good

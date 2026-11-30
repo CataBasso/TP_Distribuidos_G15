@@ -2,7 +2,8 @@ import pytest
 
 from common.bus import InMemoryBus
 from common.ft import failpoints
-from common.protocol.messages import batch_message, decode, encode, eof_message
+from common.protocol.messages import batch_message, eof_message
+from common.protocol.internal import serialize as encode, deserialize as decode
 from filters.year_filter.year_filter import YearFilter
 
 C = (1, 7)

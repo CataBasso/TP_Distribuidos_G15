@@ -2,7 +2,7 @@
 import queue
 import threading
 
-from common.protocol import decode, encode
+from common.protocol.internal import serialize as encode, deserialize as decode
 
 
 class InMemoryBroker:

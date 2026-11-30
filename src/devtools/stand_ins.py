@@ -5,8 +5,9 @@ import sys
 from pathlib import Path
 
 from common.protocol.messages import (
-    eof_message, encode, result_message, stage_eof_message, tokens_message,
+    eof_message, result_message, stage_eof_message, tokens_message,
 )
+from common.protocol.internal import serialize as encode
 from common.stage import Stage
 from common.topology import (
     LM_IN, RESULT_CHUNK_ROWS, RESULTS_EX, STAGE_ABSTRACT_CLEANER, TOK_EX, results_key,

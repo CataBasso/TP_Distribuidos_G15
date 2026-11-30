@@ -1,6 +1,6 @@
 """WordMapper -> WordReducer con un InMemoryBus (sin RabbitMQ)."""
 from common.bus import InMemoryBus
-from common.protocol import decode
+from common.protocol.internal import serialize as encode, deserialize as decode
 from common.protocol.messages import eof_message
 from common.topology import RESULTS_EX, TOP_IN
 from text_processing.word_mapper.word_mapper import WordMapper

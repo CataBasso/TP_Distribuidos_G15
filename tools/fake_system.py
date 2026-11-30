@@ -5,7 +5,8 @@ from collections import Counter
 from pathlib import Path
 
 from common.middleware import MessageMiddlewareExchangeRabbitMQ, MessageMiddlewareQueueRabbitMQ
-from common.protocol import decode, encode, eof_message, result_message
+from common.protocol import eof_message, result_message
+from common.protocol.internal import serialize as encode, deserialize as decode
 
 CHUNK = 100
 log = logging.getLogger("fake_system")

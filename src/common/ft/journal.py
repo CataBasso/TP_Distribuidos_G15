@@ -4,14 +4,14 @@ import struct
 import zlib
 from pathlib import Path
 
-from common.protocol.external_serializer import deserialize_value, serialize_value
+from common.protocol.internal import dump_record, load_record
 
 log = logging.getLogger(__name__)
 _HDR = struct.Struct(">II")
 
 #Serializa un registro y le antepone largo y crc
 def _frame(record) -> bytes:
-    payload = serialize_value(record)
+    payload = dump_record(record)
     return _HDR.pack(len(payload), zlib.crc32(payload) & 0xFFFFFFFF) + payload
 
 #Lee registros hasta el primer incompleto o con crc inválido
@@ -31,7 +31,7 @@ def read_frames(path):
         if zlib.crc32(payload) & 0xFFFFFFFF != crc:
             break
         try:
-            records.append(deserialize_value(payload))
+            records.append(load_record(payload))
         except Exception:                                 
             break
         pos = good = end

@@ -3,9 +3,9 @@
 EOF por cobertura: el AbstractCleaner manda batches numerados 0..n-1 y un stage_eof con el total;
 las réplicas terminan un cliente cuando la unión de lo que procesó cada una cubre 0..total-1."""
 from common.bus import InMemoryBus
-from common.protocol import decode
+from common.protocol.internal import serialize as encode, deserialize as decode
 from common.protocol.messages import (
-    abort_message, average_ready_message, eof_message, encode, q5_articles_batch_message,
+    abort_message, average_ready_message, eof_message, q5_articles_batch_message,
     stage_eof_message, tokens_batch_message,
 )
 from common.topology import (

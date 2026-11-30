@@ -9,7 +9,8 @@ from common.middleware import (
     RabbitConnection, MessageMiddlewareQueueRabbitMQ, MessageMiddlewareExchangeRabbitMQ,
     MessageMiddlewareDisconnectedError,
 )
-from common.protocol import send_frame, recv_frame, encode, decode, result_message, eof_message
+from common.protocol import send_frame, recv_frame, result_message, eof_message
+from common.protocol.internal import serialize as encode, deserialize as decode
 from common.topology import expected_result_eofs
 from gateway.broker import RabbitGatewayBroker, results_queue_name
 from gateway.gateway import Gateway

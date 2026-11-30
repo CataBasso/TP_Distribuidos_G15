@@ -22,8 +22,9 @@ SCENARIOS = {
         dict(clients=3, gw=2, year=2, q1=2, q2=2, img=2, ac=2, lm=3, wm=2, P=2, A=2, K=3)),
     7: ("Múltiples clientes repartidos en varios Gateways (una réplica del resto)",
         dict(clients=3, gw=4, year=4, q1=4, q2=4, img=4, ac=4, lm=3, wm=4, P=4, A=4, K=4)),
-    8: ("Múltiples clientes repartidos en varios Gateways (una réplica del resto)",
-        dict(clients=3, gw=4, year=4, q1=4, q2=4, img=4, ac=4, lm=3, wm=4, P=8, A=4, K=4)),
+    8: ("XL ajustado",
+        dict(clients=3, gw=3, year=3, q1=2, q2=2, img=6, ac=4, lm=2, wm=4, P=6, A=4, K=4)),
+    
 }
 
 # CPU máxima de RabbitMQ. Se cambia con `make scenarios RABBIT_CPUS=1`.
@@ -101,9 +102,9 @@ def is_persistent(name):
 
 
 def ft_env(name):
-    """Variables de tolerancia a fallas de un nodo: dónde guarda su estado y un failpoint opcional
-    (FP_<NOMBRE>=after_persist:3 make system-up)."""
     env = [f"FAILPOINTS=${{FP_{name.upper()}:-}}"]
+    if is_persistent(name):
+        env.append("SNAPSHOT_EVERY=${SNAPSHOT_EVERY:-500}")
     return (["STATE_DIR=/state"] if is_persistent(name) else []) + env
 
 
@@ -152,7 +153,10 @@ def compose(s, size="small", rabbit_cpus=DEFAULT_RABBIT_CPUS):
     replicas("q1_filter", s["q1"], "filters/q1_filter/Dockerfile", ["INPUT_QUEUE=q1_in"])
     replicas("q2_filter", s["q2"], "filters/q2_filter/Dockerfile",
              ["INPUT_QUEUE=q2_in", "OUTPUT_QUEUE=img_in"])
-    replicas("image_getter", s["img"], "image/Dockerfile", ["INPUT_QUEUE=img_in"])
+    replicas("image_getter", s["img"], "image/Dockerfile",
+         ["INPUT_QUEUE=img_in", "IMAGE_CACHE_DIR=/cache",
+          "REQUEST_PAUSE=${REQUEST_PAUSE:-0.5}", "PREFETCH=1"],
+         volumes=("./image_cache:/cache",))
     replicas("abstract_cleaner", s["ac"], "text_processing/abstract_cleaner/Dockerfile",
              ["INPUT_QUEUE=norm_in"])
     replicas("length_mapper", s["lm"], "text_processing/length_mapper/Dockerfile",

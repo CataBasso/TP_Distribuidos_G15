@@ -2,8 +2,7 @@ from common.bounded_set import BoundedSet
 import logging
 
 from common.ft import failpoints
-from common.protocol import decode
-from common.protocol.messages import encode
+from common.protocol.internal import deserialize, serialize
 from common.topology import ABORT_EX
 
 log = logging.getLogger(__name__)
@@ -76,7 +75,7 @@ class Stage:
 
     #Publica un mensaje y marca el failpoint after_publish
     def publish(self, exchange, message, key="") -> None:
-        self.bus.send(exchange, encode(message), key=key)
+        self.bus.send(exchange, serialize(message), key=key)
         failpoints.hit("after_publish")
 
     def listen_abort(self) -> None:
@@ -84,7 +83,7 @@ class Stage:
 
     def _on_abort_body(self, body, ack, nack):
         try:
-            message = decode(body)
+            message = deserialize(body)
             if message["type"] == "abort" and "client_id" in message:
                 client_id = tuple(message["client_id"])
                 self.aborted.add(client_id)
@@ -102,7 +101,7 @@ class Stage:
 
         def callback(body, ack, nack):
             try:
-                message = decode(body)
+                message = deserialize(body)
             except Exception:
                 log.exception("%s: mensaje inválido, se descarta", self.name)
                 nack(requeue=False)

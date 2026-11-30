@@ -1,6 +1,6 @@
 """WordMapper con un InMemoryBus (sin RabbitMQ)."""
 from common.bus import InMemoryBus
-from common.protocol import decode
+from common.protocol.internal import serialize as encode, deserialize as decode
 from common.topology import WORDS_EX, partition
 from text_processing.word_mapper.word_mapper import WordMapper
 
@@ -58,7 +58,7 @@ def test_counts_words_once_per_abstract_and_split_by_language():
 
 
 def test_null_abstracts_are_skipped_and_abort_drops_state():
-    from common.protocol.messages import abort_message, encode
+    from common.protocol.messages import abort_message
     from common.topology import ABORT_EX
     bus, stages, f = build()
     f.batch(C, [["u1", "en", OLD, None, None], ["u2", "en", OLD, 1, ["cat"]]])

@@ -7,8 +7,9 @@ si el cliente cayó antes de guardarlo.
 from common.logger import logger
 from common.logger.logger import LogResult
 from common.protocol import (
-    TYPE_NAMES, RESULT, EOF, decode, done_message, result_message, with_id,
+    TYPE_NAMES, RESULT, EOF, done_message, result_message, with_id,
 )
+from common.protocol.internal import deserialize
 
 from .session import ClientSession
 
@@ -58,7 +59,7 @@ class ResultForwarder:
     def on_result(self, body: bytes, ack, nack):
         gw = self.gw
         try:
-            message = decode(body)
+            message = deserialize(body)
             gw_id, n = message["client_id"]
         except (ValueError, KeyError, TypeError, IndexError):
             logger.error("invalid_result_message", LogResult.fail, "gw_id", gw.gw_id,

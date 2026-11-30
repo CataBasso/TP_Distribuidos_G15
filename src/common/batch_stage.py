@@ -2,7 +2,7 @@ import logging
 import os
 
 from common.ft.batch_eof import BatchEof
-from common.protocol.messages import encode
+from common.protocol.internal import serialize
 from common.stage import Stage
 
 log = logging.getLogger(__name__)
@@ -41,7 +41,7 @@ class BatchStage(Stage):
         self.eof.resync()       
 
     def _send_control(self, message: dict) -> None:
-        self.bus.send(self.ctrl_exchange, encode(message))
+        self.bus.send(self.ctrl_exchange, serialize(message))
 
     def _on_data(self, message: dict) -> None:
         client_id = tuple(message["client_id"])

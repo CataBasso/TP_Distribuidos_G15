@@ -4,7 +4,8 @@ import pytest
 
 from common.bus import InMemoryBus
 from common.ft import failpoints
-from common.protocol.messages import batch_message, decode, encode, stage_eof_message
+from common.protocol.messages import batch_message, stage_eof_message
+from common.protocol.internal import serialize as encode, deserialize as decode
 from filters.q2_filter.query2 import Q2Filter, biography_rows
 
 C = (1, 7)
