@@ -70,7 +70,7 @@ class SessionJournal:
         with self.lock:
             if n in self.sessions:
                 self.store.commit(["close", n])
-                self.store.checkpoint()
+                self.store.checkpoint(force=True)
 
     def shutdown(self):
         with self.lock:

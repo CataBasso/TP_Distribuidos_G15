@@ -178,9 +178,10 @@ class Q5Filter(Stage):
         eof = eof_message(client_id, origin=self.partition_id)
         eof["query"] = 5
         self.publish(RESULTS_EX, with_id(eof, msg_id(client_id, "q5-eof", 0, self.partition_id)),
-                     key=results_key(client_id))                # 1.º publicar el EOF...
-        self.store.commit(["done", ck])                         # 2.º registrar que terminó...
-        self.spool.delete(client_id)                            # 3.º y recién ahí borrar el spool
+                     key=results_key(client_id))                # publicar el EOF
+        self.store.commit(["done", ck])                         # registrar que termino
+        self.store.checkpoint(force=True)  
+        self.spool.delete(client_id)                            # borrar el spool
         log.info("q5_filter[%d]: cliente %s terminado", self.partition_id, client_id)
 
     #Borra el spool y persiste el abort
@@ -189,7 +190,13 @@ class Q5Filter(Stage):
         self.spool.delete(client_id)
         if ck not in self.aborted_keys:
             self.store.commit(["abort", ck])
+            self.store.checkpoint(force=True)  
 
+    def close(self) -> None:
+        try:
+            super().close()
+        finally:
+            self.spool.close()
 
 def main() -> None:
     from common.bus import RabbitBus

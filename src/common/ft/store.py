@@ -26,8 +26,8 @@ class StateStore:
         failpoints.hit("after_persist")
 
     #Compacta el WAL en un snapshot si ya tiene suficientes registros
-    def checkpoint(self) -> None:
-        if self.journal is not None and self.journal.should_snapshot():
+    def checkpoint(self, force=False) -> None:
+        if self.journal is not None and (force or self.journal.should_snapshot()):
             self.journal.snapshot(self.dump())
 
     def sync(self) -> None:

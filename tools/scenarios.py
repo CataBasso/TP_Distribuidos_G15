@@ -39,8 +39,10 @@ SUPERVISOR_SETTINGS = {
     "LEADER_MISS_LIMIT": "3",       
     "STALL_LIMIT": "86400",             
     "ELECTION_TIMEOUT": "2",         
-    "COORDINATOR_TIMEOUT": "5",      
+    "COORDINATOR_TIMEOUT": "5",
+    "RESTART_GRAVE": "20",
 }
+
 DOCKER_SOCKET = "/var/run/docker.sock:/var/run/docker.sock"
 
 SIZES = {"small": ("small_dataset", "small"), "medium": ("medium_dataset", "medium"), "large": ("large_dataset", "large"), "XL": ("XL_dataset", "XL"), "XXL": ("XXL_dataset", "XXL")}

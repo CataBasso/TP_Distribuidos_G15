@@ -124,3 +124,8 @@ class Stage:
             ack()
             failpoints.hit("after_ack")
         return callback
+
+    def close(self) -> None:
+        for d in self._durables:
+            d.close()
+    

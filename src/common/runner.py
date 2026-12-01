@@ -43,6 +43,11 @@ def run_stage(stage, level: str = None) -> None:
     except KeyboardInterrupt:
         stage.stop()
     finally:
-        if responder is not None:
-            responder.stop()
-        stage.bus.close()
+        try:
+            stage.bus.close()
+        finally:
+            try:
+                stage.close()
+            finally:
+                if responder is not None:
+                    responder.stop()

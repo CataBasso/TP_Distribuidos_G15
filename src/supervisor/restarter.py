@@ -3,14 +3,12 @@ import subprocess
 from common.logger import logger
 from common.logger.logger import LogResult
 
-STOP_TIMEOUT = 3     
 RUN_TIMEOUT = 30    
 
 class Restarter:
 
-    def __init__(self, run=subprocess.run, stop_timeout=STOP_TIMEOUT, run_timeout=RUN_TIMEOUT):
+    def __init__(self, run=subprocess.run, run_timeout=RUN_TIMEOUT):
         self.run = run                     
-        self.stop_timeout = stop_timeout
         self.run_timeout = run_timeout
 
     def restart(self, node):
