@@ -5,7 +5,7 @@ import zlib
 from pathlib import Path
 
 
-from common.protocol.internal import dump_record, load_record
+from common.protocol.internal import STATE_CODEC, dump_record, load_record
 from common.ft import failpoints
 from common.protocol.external_serializer import deserialize_value, serialize_value
 
@@ -15,6 +15,8 @@ _HDR = struct.Struct(">II")
 #Serializa un registro y le antepone largo y crc
 def _frame(record) -> bytes:
     payload = dump_record(record)
+    if STATE_CODEC == "text":                       # una línea por registro: si no termina en \n quedó a medio escribir
+        return payload + b"\n"
     return _HDR.pack(len(payload), zlib.crc32(payload) & 0xFFFFFFFF) + payload
 
 #Lee registros hasta el primer incompleto o con crc inválido
@@ -24,6 +26,8 @@ def read_frames(path):
         data = Path(path).read_bytes()
     except FileNotFoundError:
         return records, 0
+    if STATE_CODEC == "text":
+        return _read_lines(data)
     pos = 0
     while pos + _HDR.size <= len(data):
         length, crc = _HDR.unpack_from(data, pos)
@@ -38,6 +42,20 @@ def read_frames(path):
         except Exception:                                 
             break
         pos = good = end
+    return records, good
+
+#Modo texto: lee líneas completas hasta la primera sin salto de línea final o ilegible (escritura cortada)
+def _read_lines(data):
+    records, good = [], 0
+    while True:
+        end = data.find(b"\n", good)
+        if end < 0:
+            break
+        try:
+            records.append(load_record(data[good:end]))
+        except Exception:
+            break
+        good = end + 1
     return records, good
 
 #fsync del directorio

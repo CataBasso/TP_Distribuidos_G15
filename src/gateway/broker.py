@@ -16,12 +16,17 @@ def results_queue_name(gw_id: int) -> str:
 
 class _RabbitPublisher:
     def __init__(self, host, year_queue, abort_exchange, durable):
-        self._rc = RabbitConnection(host)
+        # year_in con confirmaciones del broker: send() sólo vuelve cuando RabbitMQ aceptó el mensaje.
+        # Sin esto, si RabbitMQ bloquea al publicador (alarma de memoria) o el Gateway cae con bytes
+        # todavía en el buffer de pika, el journal ya marcó el batch como enviado y se pierde para siempre.
+        self._rc = RabbitConnection(host, confirm=True)
         self._year = MessageMiddlewareQueueRabbitMQ(host, year_queue, connection=self._rc,
                                                     durable=durable)
+        # el abort va por otra conexión sin confirmaciones (fanout puede no tener colas enlazadas)
+        self._rc_abort = RabbitConnection(host)
         self._abort = MessageMiddlewareExchangeRabbitMQ(host, abort_exchange, [],
                                                         exchange_type="fanout", durable=durable,
-                                                        connection=self._rc)
+                                                        connection=self._rc_abort)
 
     def send_year(self, body: bytes) -> None:
         self._year.send(body)
@@ -30,7 +35,11 @@ class _RabbitPublisher:
         self._abort.send(body)
 
     def close(self) -> None:
-        self._rc.close()
+        for rc in (self._rc, self._rc_abort):
+            try:
+                rc.close()
+            except Exception:
+                pass
 
 
 class RabbitGatewayBroker:

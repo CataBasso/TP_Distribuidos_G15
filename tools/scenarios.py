@@ -104,7 +104,7 @@ def is_persistent(name):
 
 
 def ft_env(name):
-    env = [f"FAILPOINTS=${{FP_{name.upper()}:-}}"]
+    env = [f"FAILPOINTS=${{FP_{name.upper()}:-}}", "INTERNAL_CODEC=${INTERNAL_CODEC:-custom}", "STATE_FORMAT=${STATE_FORMAT:-text}", "TRACE=${TRACE:-0}"]
     if is_persistent(name):
         env.append("SNAPSHOT_EVERY=${SNAPSHOT_EVERY:-500}")
     return (["STATE_DIR=/state"] if is_persistent(name) else []) + env

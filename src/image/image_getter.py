@@ -22,6 +22,9 @@ RETRIES = 5
 PAUSE = float(os.environ.get("REQUEST_PAUSE", "0.5"))
 ROUNDS = int(os.environ.get("IMAGE_ROUNDS", "3"))              # rondas de reintento por batch
 ROUND_SLEEP = float(os.environ.get("IMAGE_RETRY_SLEEP", "3"))  # espera base entre rondas (s)
+#Tope de bytes de imagen por mensaje de resultados. En modo text cada byte puede ocupar hasta 4 caracteres (b'\\x..'),
+#y el consumidor del Gateway (pika) rechaza cuerpos de más de 64 MiB: se parte el resultado en varios mensajes.
+RESULT_MAX_IMAGE_BYTES = int(os.environ.get("IMAGE_RESULT_MAX_BYTES", str(4 * 1024 * 1024)))
 CACHE_DIR = os.environ.get("IMAGE_CACHE_DIR")                  # sin definir = sin cache
 
 
@@ -176,6 +179,20 @@ def fetch_images(rows, wiki, cache=None, rounds=ROUNDS, sleep=ROUND_SLEEP):
             for row in rows]
 
 
+#Reparte las filas en grupos cuyas imágenes sumen como mucho `limit` bytes (siempre devuelve al menos un grupo)
+def split_by_image_bytes(rows, limit):
+    groups, current, size = [], [], 0
+    for row in rows:
+        n = len(row.get("image") or b"")
+        if current and size + n > limit:
+            groups.append(current)
+            current, size = [], 0
+        current.append(row)
+        size += n
+    groups.append(current)
+    return groups
+
+
 class ImageGetter(BatchStage):
     name = STAGE
     ctrl_exchange = IMG_CTRL
@@ -187,8 +204,11 @@ class ImageGetter(BatchStage):
         super().__init__(bus, replica_id, state_dir)
 
     def process_batch(self, client_id, message):
-        out = result_message(client_id, QUERY, fetch_images(message["rows"], self.wiki, self.cache), origin=self.replica_id)
-        self.publish(RESULTS_EX, with_id(out, msg_id(client_id, STAGE, message["batch_id"])), key=results_key(client_id))
+        rows = fetch_images(message["rows"], self.wiki, self.cache)
+        for part, group in enumerate(split_by_image_bytes(rows, RESULT_MAX_IMAGE_BYTES)):
+            out = result_message(client_id, QUERY, group, origin=self.replica_id)
+            self.publish(RESULTS_EX, with_id(out, msg_id(client_id, STAGE, message["batch_id"], part)),
+                         key=results_key(client_id))
 
     def publish_eof(self, client_id, total):
         eof = eof_message(client_id, origin=self.replica_id)

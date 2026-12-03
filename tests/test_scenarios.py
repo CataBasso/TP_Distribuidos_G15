@@ -28,7 +28,8 @@ def test_compose_counts_match_replicas():
     assert env_of(text, "length_mapper_2") == {
         "ID": "2", "MOM_HOST": "rabbitmq", "CLEANER_REPLICAS": "2", "AVG_PARTITIONS": "2",
         "Q5_PARTITIONS": "3", "PYTHONUNBUFFERED": "1", "STATE_DIR": "/state",
-        "FAILPOINTS": "${FP_LENGTH_MAPPER_2:-}"}
+        "FAILPOINTS": "${FP_LENGTH_MAPPER_2:-}", "SNAPSHOT_EVERY": "${SNAPSHOT_EVERY:-500}",
+        "INTERNAL_CODEC": "${INTERNAL_CODEC:-custom}", "STATE_FORMAT": "${STATE_FORMAT:-text}", "TRACE": "${TRACE:-0}"}
     assert env_of(text, "avg_reducer_1")["LM_REPLICAS"] == "3"
     assert env_of(text, "word_reducer_0")["WM_REPLICAS"] == "2"
     gw = env_of(text, "gateway_0")                     
@@ -66,7 +67,7 @@ def test_un_solo_gateway_por_defecto_y_ids_de_los_fijos():
     text = scn.compose(scn.full({}))
     assert re.findall(r"^  (gateway\w*):$", text.split("\nvolumes:")[0], re.M) == ["gateway_0"]
     assert env_of(text, "client_0")["GATEWAY_HOST"] == "gateway_0"
-    assert list(scn.SCENARIOS) == [1, 2, 3, 4, 5, 6, 7]
+    assert list(scn.SCENARIOS) == [1, 2, 3, 4, 5, 6, 7, 8]
     assert scn.SCENARIOS[7][1]["gw"] >= 2 and scn.SCENARIOS[6][1]["gw"] >= 2
 
 

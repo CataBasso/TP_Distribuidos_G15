@@ -178,9 +178,9 @@ test-chaos: build
 	$(CLEAN_OUTPUT)
 	$(COMPOSE_ALL) down -v --remove-orphans
 	$(MAKE) --no-print-directory system-up run-clients
-	python3 tools/chaos_monkey.py --duration $(or $(DURATION),40) --interval $(or $(INTERVAL),6) $(CHAOS_ARGS) & \
+	python3 tools/chaos_monkey.py --duration $(or $(DURATION),40) --interval $(or $(INTERVAL),6) $(CHAOS_ARGS) & CHAOS_PID=$$!; \
 	python3 tools/verify_output.py --wait --expected data/expected/$(or $(SIZE),small); EXIT_CODE=$$?; \
-	wait; exit $$EXIT_CODE
+	kill $$CHAOS_PID 2>/dev/null; wait; exit $$EXIT_CODE
 
 .PHONY: state
 state:

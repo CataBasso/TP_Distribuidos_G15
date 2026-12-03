@@ -5,7 +5,7 @@ import sys
 import zlib
 from pathlib import Path
 
-from common.protocol.internal import load_record
+from common.protocol.internal import STATE_CODEC, load_record
 
 HDR = struct.Struct(">II")
 
@@ -18,6 +18,19 @@ def short(value, limit):
 def frames(data):
     """Devuelve [(offset, largo, crc, crc_ok, registro_o_None)] y el offset hasta el que todo es válido."""
     out, pos, good = [], 0, 0
+    if STATE_CODEC == "text":
+        while True:
+            end = data.find(b"\n", pos)
+            if end < 0:
+                if pos < len(data):
+                    out.append((pos, None, None, None, "INCOMPLETO: línea sin salto final (escritura cortada)"))
+                return out, good
+            try:
+                out.append((pos, end - pos, None, True, load_record(data[pos:end])))
+            except Exception as e:
+                out.append((pos, end - pos, None, None, f"NO PARSEA: {e!r}"))
+                return out, good
+            pos = good = end + 1
     while pos + HDR.size <= len(data):
         length, crc = HDR.unpack_from(data, pos)
         end = pos + HDR.size + length
