@@ -1,20 +1,24 @@
 # TP Distribuidos – Grupo 15
 
-## Cómo correr el sistema (resumen)
+## Cómo correr el sistema
 
 Requisitos: Docker con el plugin `docker compose` (y tu usuario en el grupo `docker`), `make` y
-Python 3 en la máquina. Los datos van en `data/sample/<small|medium|large>_dataset/` (sólo `small`
-viene en el repo) y lo esperado en `data/expected/<small|medium|large>/`.
+Python 3 en la máquina. Los datos van en `data/sample/<tamaño>_dataset/` (sólo `small` viene en el
+repo) y lo esperado en `data/expected/<tamaño>/`. Los tamaños válidos salen del diccionario
+`SIZES` de `tools/scenarios.py`: `small`, `medium`, `large`, `demo`, `XL`, `XXL`.
 
-    make switch SIZE=medium N=6   # 1) elige tamaño de dataset y escenario de réplicas (genera docker-compose.yaml)
-    make build                    # 2) construye las imágenes (una por tipo de etapa; sólo hace falta si cambió el código)
-    make system-up                # 3) levanta RabbitMQ + Gateways + etapas y las deja corriendo, sin clientes
-    make run-clients              # 4) INICIA EL PROCESAMIENTO: vacía output/ y arranca los client_*
-    make verify SIZE=medium       # 5) espera a los clientes y compara output/ con data/expected/medium
-    make system-down              # 6) baja todo (también borra el volumen de la caché de imágenes)
+    make switch SIZE=medium N=6 SUPERVISORS=3   # 1) dataset + escenario de réplicas (genera docker-compose.yaml)
+    make build                                  # 2) construye las imágenes (sólo si cambió el código)
+    make system-up                              # 3) levanta RabbitMQ + Gateways + etapas + Supervisores
+    make run-clients                            # 4) INICIA EL PROCESAMIENTO: vacía output/ y arranca los client_*
+    make verify SIZE=medium                     # 5) espera a los clientes y compara output/ con data/expected/medium
+    make system-down                            # 6) baja todo (también borra los volúmenes de estado)
 
-- `SIZE` (small por defecto) tiene que ser el mismo en `make switch` y en `make verify`.
-- `N` es el escenario (1..7, ver "Escenarios de réplicas"). Para limitar la CPU de RabbitMQ:
+- **`SUPERVISORS=3` es lo que habilita la tolerancia a fallas.** Con `SUPERVISORS=0` se genera un
+  despliegue sin Supervisores: nadie reinicia lo que se cae. Ver "Tolerancia a fallas".
+- `SIZE` (small por defecto) tiene que ser el mismo en `make switch` y en `make verify`. Si no lo
+  pasás, la comparación se hace contra `data/expected/small` y falla por la baseline equivocada.
+- `N` es el escenario (1..8, ver "Escenarios de réplicas"). Para limitar la CPU de RabbitMQ:
   `make switch SIZE=medium N=6 RABBIT_CPUS=1.0` (2.0 por defecto).
 - Un solo comando para todo el ciclo: `make test-scenario SIZE=medium` (build, levantar, clientes,
   verificar y guardar logs en `logs/`). Deja el sistema corriendo; con `KEEP=0` lo baja al final.
@@ -37,6 +41,93 @@ por argumentos): `BATCH_ROWS` (200), `BATCH_BYTES` (1 MiB), `PARQUET_READ_CHUNK`
 
 Sin Docker (rápido, RabbitMQ falso): `make setup` y después `make test-scenarios`
 (o `.venv/bin/pytest -q --ignore=tests/test_gateway_rabbit.py --ignore=tests/test_middleware.py --ignore=tests/test_querys.py`).
+La suite completa tarda unos 14 minutos.
+
+
+## Tolerancia a fallas
+
+El sistema tolera la caída abrupta (SIGKILL) de cualquier proceso: etapas, Gateways y los propios
+Supervisores. Un grupo de Supervisores verifica a todos los nodos por heartbeat UDP, elige líder
+con Bully y el líder vuelve a levantar a los caídos con `docker start`. Docker nunca se consulta
+para saber si un nodo está vivo. El detalle del diseño está en la sección 8 de `INFORME.pdf`.
+
+### Correr SIN fallas (línea base)
+
+    make switch SIZE=demo N=6 SUPERVISORS=3
+    make build
+    make system-up
+    make run-clients
+    make verify SIZE=demo          # espera a los clientes y compara contra data/expected/demo
+
+Los tres clientes tienen que terminar con `[OK ]` y conteos idénticos entre sí.
+
+### Correr CON fallas
+
+Con el sistema ya procesando (después de `make run-clients`), en otra terminal:
+
+    make chaos INTERVAL=30 DURATION=300        # mata un contenedor al azar cada 30 s, durante 5 min
+    make verify SIZE=demo                      # el resultado tiene que ser el mismo que sin fallas
+
+El ciclo completo automatizado (build, levantar, clientes, chaos en paralelo y verificación), que
+devuelve código de salida distinto de cero si la salida no coincide:
+
+    make test-chaos SIZE=demo INTERVAL=30
+    make test-chaos SIZE=demo CHAOS_ARGS='--scenario blackout'
+
+**El criterio de aceptación es que `make verify` dé idéntico con fallas y sin fallas**: ni un
+resultado perdido ni uno duplicado. La comparación es exacta (todos los valores de cada fila, y
+para Q4 también el orden).
+
+### Escenarios del Chaos Monkey
+
+    make chaos INTERVAL=30 DURATION=300                       # random: uno al azar cada 30 s
+    make chaos CHAOS_ARGS='--scenario gateway --once'         # un Gateway
+    make chaos CHAOS_ARGS='--scenario leader --once'          # el Supervisor líder
+    make chaos CHAOS_ARGS='--scenario storm --once'           # la mitad del sistema de una vez
+    make chaos CHAOS_ARGS='--scenario blackout'               # todo menos un Supervisor que NO era líder
+    make kill-stage STAGE=word_reducer_0                      # un nodo o una etapa entera
+
+RabbitMQ y los clientes nunca se matan. En `random` y `storm` tampoco se mata al último Supervisor
+vivo. Agregá `--dry-run` a cualquier escenario para ver a quién mataría sin matarlo:
+
+    make chaos CHAOS_ARGS='--scenario blackout --dry-run'
+
+Elegí el intervalo con criterio: el Supervisor le da a cada nodo reiniciado `RESTART_GRACE` (20 s)
+de gracia, así que con `INTERVAL` menor a ~20 s se matan nodos más rápido de lo que se recuperan y
+la corrida se degrada mucho.
+
+### Failpoints: fallas deterministas
+
+Los failpoints provocan una falla en un punto exacto del código, cosa que matando contenedores al
+azar sólo se consigue por casualidad. Se activan con una variable de entorno por nodo,
+`FP_<NODO_EN_MAYÚSCULAS>`, **al crear el contenedor**:
+
+    # el nodo muere justo entre persistir y ackear -> el mensaje se reentrega
+    FP_WORD_REDUCER_0='before_ack:50' docker compose up -d --no-deps --force-recreate word_reducer_0
+
+    # duplicados a propósito, con el mismo msg_id
+    FP_GATEWAY_0='gw_dup_batch@0.2' FP_WORD_MAPPER_0='dup_publish@0.3' \
+      docker compose up -d --no-deps --force-recreate gateway_0 word_mapper_0
+
+Sintaxis: `nombre:n` dispara en la n-ésima pasada y una sola vez (se recuerda en el volumen, para
+que un crash simulado no se vuelva un bucle de reinicios); `nombre@p` dispara con probabilidad `p`
+en cada pasada. Varios separados por coma.
+
+### Qué mirar durante una corrida con fallas
+
+    make demo-who          # qué Supervisor es el líder ahora
+    make demo-restarts     # qué nodos declaró muertos y reinició el líder
+    make demo-dedup        # duplicados inyectados y descartados
+    make demo-resume       # reanudaciones de sesión del cliente y aborts
+    make demo-state C=word_reducer_0    # WAL y snapshot de un nodo, esté vivo o caído
+
+`make demo-state` funciona también con el contenedor muerto: lee el volumen con un contenedor
+descartable. Con `STATE_FORMAT=text` (el valor por defecto) el WAL es legible con `cat`.
+
+Si una corrida queda trabada: `sh tools/diagnose.sh > diag.txt 2>&1` junta todo lo necesario
+(estado de los contenedores, colas, alarmas de RabbitMQ, errores por nodo) en un solo archivo.
+
+
 
 Notas:
 - Todas las etapas parten de la imagen `tpdist/base` (`src/Dockerfile.base`), que fija Python 3.13.
@@ -134,12 +225,15 @@ resultados de sus clientes por `results_q.<gw_id>` y cuenta sus EOF.
 | 4 | 3 clientes, rama de longitud/Q5 replicada (ac, lm, A, K) |
 | 5 | 3 clientes, rama de palabras/Q3-Q4 replicada (ac, wm, P) |
 | 6 | 3 clientes, todo replicado (incluye 2 Gateways) |
-| 7 | 4 clientes repartidos en 2 Gateways (una réplica del resto) |
+| 7 | 3 clientes repartidos en 4 Gateways, el resto replicado ×4 |
+| 8 | XL ajustado (3 Gateways, 6 image_getter, 6 word_reducer) |
 | 100+ | aleatorios (`make scenarios RANDOM_N=5 SEED=3`) |
+
+La cantidad de Supervisores se fija aparte, con `SUPERVISORS=` (no forma parte del escenario).
 
 Sin Docker (RabbitMQ falso, Wikimedia simulada):
 
-    make test-scenarios                    # todos los fijos (1..7)
+    make test-scenarios                    # todos los fijos (1..8)
     make test-random RANDOM_N=10 SEED=3    # aleatorios
 
 Con Docker (como `make switch` / `make test` de tp-coordinacion):
