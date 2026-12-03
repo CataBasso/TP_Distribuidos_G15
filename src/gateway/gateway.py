@@ -23,6 +23,9 @@ from .session import ClientSession
 _BATCH, _EOF, _RESUME, _RESULT_ACK = (
     TYPE_NAMES[t] for t in (BATCH, EOF, RESUME, RESULT_ACK))
 
+PUBLISHER_RETRY_FIRST = 0.5   # espera inicial (s) para reintentar la conexión a RabbitMQ de un cliente
+PUBLISHER_RETRY_MAX = 5.0     # espera máxima (s) entre reintentos; se duplica hasta llegar acá
+
 
 class Gateway:
 
@@ -42,7 +45,9 @@ class Gateway:
             epoch = int(os.environ.get("GATEWAY_EPOCH", time.time()))
         self.journal = SessionJournal(state_dir)
         self._next_n = itertools.count(max((epoch << 20) | 1, self.journal.last_n + 1))
-        grace = float(os.environ.get("RESUME_GRACE", "30")) if resume_grace is None else resume_grace
+        # Cuánto espera, al arrancar, a que vuelvan los clientes que tenía. Es largo a propósito: un cliente
+        # vivo reintenta mientras el Gateway se reinicia; sólo se aborta al que de verdad no vuelve
+        grace = float(os.environ.get("RESUME_GRACE", "120")) if resume_grace is None else resume_grace
         self.results = ResultForwarder(self)          # reenvío de resultados (results.py)
         self.resume = ResumeManager(self, grace)      # reanudación de sesiones (resume.py)
         self._stop = threading.Event()
@@ -86,6 +91,7 @@ class Gateway:
         if self._stop.is_set() and self._server is None:
             return
         self._stop.set()
+        self.resume.wake()
         try:
             self.broker.stop_results()
         except Exception as e:
@@ -118,6 +124,7 @@ class Gateway:
             t = threading.Thread(target=self._handle_client, args=(conn, addr),
                                  name=f"gw{self.gw_id}-client", daemon=True)
             t.start()
+            self._threads = [th for th in self._threads if th.is_alive()]   # descarta los ya terminados
             self._threads.append(t)
 
     #Crea la sesión con un client_id nuevo
@@ -134,6 +141,20 @@ class Gateway:
             if self._sessions.get(session.n) is session:
                 del self._sessions[session.n]
 
+    #Abre la conexión a RabbitMQ del cliente y reintenta si falla (RabbitMQ saturado o reiniciando), en
+    #lugar de cortarle la sesión al cliente. Devuelve None sólo si el Gateway se está deteniendo
+    def _open_publisher(self, cid):
+        wait = PUBLISHER_RETRY_FIRST
+        while not self._stop.is_set():
+            try:
+                return self.broker.open_publisher()
+            except Exception as e:
+                logger.warning("publisher_open_failed", LogResult.fail, "client_id", cid,
+                               "retry_in", wait, "error", e)
+                self._stop.wait(wait)
+                wait = min(wait * 2, PUBLISHER_RETRY_MAX)
+        return None
+
     #Protocolo de un cliente: recibe mensajes y los publica en el broker, reenvia resultados, confirma ACKs, etc.
     def _handle_client(self, conn, addr):
         session = self._register(conn)
@@ -141,8 +162,10 @@ class Gateway:
         cid = session.client_id
         logger.info("client_connected", LogResult.in_progress, "client_id", cid, "address", addr)
         try:
-            publisher = self.broker.open_publisher()
-            self.journal.open(session.n)       
+            publisher = self._open_publisher(cid)
+            if publisher is None:                  # el Gateway se está deteniendo
+                return
+            self.journal.open(session.n)
             session.send(welcome_message(cid))
             first = True                   
             while True:
@@ -165,8 +188,10 @@ class Gateway:
                     continue                   
                 if kind == _BATCH:
                     batch_id = rec["next"]
-                    publisher.send_year(serialize(
-                        batch_message(cid, batch_id, message["rows"], origin=self.gw_id)))
+                    body = serialize(batch_message(cid, batch_id, message["rows"], origin=self.gw_id))
+                    publisher.send_year(body)
+                    if failpoints.duplicate("gw_dup_batch", f"cliente={cid} batch_id={batch_id}"):   # duplicado a propósito, mismo batch_id
+                        publisher.send_year(body)
                     failpoints.hit("gw_after_publish_batch")
                     self.journal.batch(session.n, batch_id + 1)
                 elif kind == _EOF:

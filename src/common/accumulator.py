@@ -100,6 +100,8 @@ class AccumulatorStage(Stage):
             mid = message.get("msg_id")
             if mid is None or mid not in self.seen.get(ck, ()):
                 self.store.commit(["data", ck, mid, self.payload(message)])
+            else:
+                log.info("%s: duplicado descartado %s", self.name, mid)
         elif kind == "eof":
             origin = message.get("origin", 0)
             if origin not in self.eofs._seen.get(client_id, ()):

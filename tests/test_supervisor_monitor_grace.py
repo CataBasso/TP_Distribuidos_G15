@@ -1,4 +1,4 @@
-from src.supervisor.monitor import Monitor
+from supervisor.monitor import Monitor
 
 
 def test_gracia_tras_reinicio():

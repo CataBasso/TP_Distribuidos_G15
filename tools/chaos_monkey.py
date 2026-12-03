@@ -89,6 +89,12 @@ def pick_victims(scenario, names, rng, targets=None, keep=None, leader=None):
     pool = eligible(names)
     if targets:
         return [n for n in names if n in set(targets)]
+    if scenario in ("random", "storm"):
+        # nunca matar al último Supervisor vivo: sin ninguno, nadie levanta lo que se cae
+        sups = supervisors_of(names)
+        if sups:
+            spared = default_keep(names, leader) if len(sups) == 1 or scenario == "storm" else None
+            pool = [n for n in pool if n != spared]
     if scenario == "random":
         return [rng.choice(pool)] if pool else []
     if scenario == "gateway":

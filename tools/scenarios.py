@@ -45,7 +45,8 @@ SUPERVISOR_SETTINGS = {
 
 DOCKER_SOCKET = "/var/run/docker.sock:/var/run/docker.sock"
 
-SIZES = {"small": ("small_dataset", "small"), "medium": ("medium_dataset", "medium"), "large": ("large_dataset", "large"), "XL": ("XL_dataset", "XL"), "XXL": ("XXL_dataset", "XXL")}
+SIZES = {"small": ("small_dataset", "small"), "medium": ("medium_dataset", "medium"), "large": ("large_dataset", "large"), "XL": ("XL_dataset", "XL"), "XXL": ("XXL_dataset", "XXL"),
+         "demo": ("demo_dataset", "demo")}      # el que arma tools/build_dataset.py
 
 def full(overrides):
     s = dict(BASE)

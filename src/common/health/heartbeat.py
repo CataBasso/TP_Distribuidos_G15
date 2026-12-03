@@ -72,8 +72,12 @@ class HealthResponder:
             if seq is None:
                 logger.debug("heartbeat_ignored", LogResult.fail, "data", data[:100])
                 continue
+            pong = self._pong(seq)
             try:
-                self._sock.sendto(self._pong(seq), address)
+                sent = self._sock.sendto(pong, address)
+                if sent != len(pong):
+                    logger.debug("heartbeat_reply", LogResult.fail, "address", address,
+                                 "error", f"enviados {sent} de {len(pong)} bytes")
             except OSError as e:
                 logger.debug("heartbeat_reply", LogResult.fail, "address", address, "error", e)
 

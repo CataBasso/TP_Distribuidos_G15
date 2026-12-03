@@ -119,6 +119,8 @@ class Q5Filter(Stage):
                 self.spool.append(client_id, mid, batch_id, message["articles"])
                 failpoints.hit("after_spool_append")
                 self._spooled.setdefault(ck, set()).add(mid)
+            else:
+                log.info("q5_filter[%d]: duplicado descartado %s (ya estaba en el spool)", self.partition_id, mid)
         elif kind == "eof":
             origin = message.get("origin", 0)
             if origin not in self.eofs._seen.get(client_id, ()):

@@ -5,6 +5,8 @@ data/raw/
 data/sample/medium_dataset/
 data/sample/large_dataset/
 data/sample/XL_dataset/
+data/sample/demo_dataset/
+image_cache/
 output/
 logs/
 spool/

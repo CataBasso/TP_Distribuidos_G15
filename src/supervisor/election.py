@@ -5,6 +5,11 @@ IDLE = "IDLE"
 ELECTING = "ELECTING"                 
 WAITING_COORDINATOR = "WAITING"        
 
+#Elección de líder Bully entre los Supervisores (gana el de id más alto que esté vivo).
+#- ELECTION: se manda a los de id mayor; si alguno contesta OK, se espera su COORDINATOR.
+#- Si nadie mayor contesta a tiempo, uno se proclama líder y lo anuncia con COORDINATOR.
+#- El líder se vuelve a anunciar periódicamente, así un Supervisor que vuelve se entera de quién manda.
+#No hace I/O: recibe el tiempo (now) y una función send, así se puede probar sin red.
 class Election:
 
     def __init__(self, supervisor_id, peers, election_timeout, coordinator_timeout, send):
@@ -18,6 +23,7 @@ class Election:
         self.deadline = None                       
         self.next_announce = 0.0                  
 
+    #Inicia una elección: si no hay nadie con id mayor, gana directo; si no, les pregunta y espera
     def start_election(self, now):
         self.state = ELECTING
         higher_peers = self._higher_peers()
@@ -28,6 +34,7 @@ class Election:
             for peer_id in higher_peers:
                 self.send(peer_id, messages.election(self.id))
     
+    #Procesa ELECTION, OK y COORDINATOR. Un líder que recibe ELECTION contesta OK y se reanuncia, sin reelegir
     def on_message(self, message, now):
         if message['type'] == messages.ELECTION:
             self.send(message['id'], messages.ok(self.id))
@@ -47,6 +54,7 @@ class Election:
                 self.start_election(now)
         
  
+    #Se llama periódicamente: vence esperas (sin respuesta -> líder; sin COORDINATOR -> otra elección) y reanuncia
     def tick(self, now):
         if self.state == ELECTING and now >= self.deadline:
             self._become_leader(now)
@@ -71,6 +79,7 @@ class Election:
         self.deadline = None
         self._announce(now)
 
+    #Manda COORDINATOR a todos y programa el próximo anuncio (cada coordinator_timeout / 2)
     def _announce(self, now):
         for peer_id in self.peers:
             self.send(peer_id, messages.coordinator(self.id))

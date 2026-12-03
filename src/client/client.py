@@ -81,6 +81,8 @@ class Client:
                         writer.handle(message)
                         if mid is not None:
                             self._seen.add(mid)
+                    else:
+                        log.info("resultado duplicado descartado %s", mid)
                     if mid is not None:         # se confirma siempre (también los repetidos)
                         self._send(result_ack_message(mid, self.client_id))
                 elif kind == _DONE:
@@ -157,6 +159,7 @@ class Client:
                         continue
                     self._count_reconnect(e)
                     continue
+                self.reconnects = 0                       # reanudó: el límite cuenta fallas seguidas, no el total
                 receiver = threading.Thread(target=self._receive_results, args=(writer,), daemon=True)
                 receiver.start()
                 try:

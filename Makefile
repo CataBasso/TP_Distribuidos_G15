@@ -6,7 +6,7 @@ MIDDLEWARE_TEST_FILE = tests/test_middleware.py
 PROTOCOL_TEST_FILE = tests/test_protocol.py
 SIZE ?= small
 N ?= 1
-SUPERVISORS ?= 0    
+SUPERVISORS ?= 3   
 export SIZE
 
 .PHONY: setup up down rabbit-up rabbit-down test test-unit test-integration logs
@@ -181,6 +181,10 @@ test-chaos: build
 	python3 tools/chaos_monkey.py --duration $(or $(DURATION),40) --interval $(or $(INTERVAL),6) $(CHAOS_ARGS) & CHAOS_PID=$$!; \
 	python3 tools/verify_output.py --wait --expected data/expected/$(or $(SIZE),small); EXIT_CODE=$$?; \
 	kill $$CHAOS_PID 2>/dev/null; wait; exit $$EXIT_CODE
+
+demo-dup-on:               ##recrea word_mapper_0 y gateway_0 duplicando mensajes (después: make run-clients)
+	FP_WORD_MAPPER_0='dup_publish@0.3' FP_GATEWAY_0='gw_dup_batch@0.2' \
+	  $(COMPOSE) up -d --no-build --no-deps --force-recreate word_mapper_0 gateway_0
 
 .PHONY: state
 state:

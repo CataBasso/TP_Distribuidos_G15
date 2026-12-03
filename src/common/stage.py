@@ -75,7 +75,10 @@ class Stage:
 
     #Publica un mensaje y marca el failpoint after_publish
     def publish(self, exchange, message, key="") -> None:
-        self.bus.send(exchange, serialize(message), key=key)
+        body = serialize(message)
+        self.bus.send(exchange, body, key=key)
+        if failpoints.duplicate("dup_publish", f"msg_id={message.get('msg_id')} -> {exchange or key}"):   # duplicado a propósito, mismo msg_id
+            self.bus.send(exchange, body, key=key)
         failpoints.hit("after_publish")
 
     def listen_abort(self) -> None:

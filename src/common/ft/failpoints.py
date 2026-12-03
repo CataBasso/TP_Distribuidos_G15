@@ -6,7 +6,7 @@ log = logging.getLogger(__name__)
 
 
 class SimulatedCrash(BaseException):
-    """Caída simulada en tests. Es BaseException para que ningún `except Exception` la trague."""
+    """Caída simulada en tests"""
 
 
 def _exit():
@@ -77,27 +77,37 @@ def set_handler(fn=None):
     _handler = fn or _exit
 
 
-def hit(name):
+def _fires(name) -> bool:
     global _spec
     if _spec is None:
         configure()
     if not _spec:
-        return
+        return False
     rule = _spec.get(name)
     if rule is None:
-        return
+        return False
     if _target is not None:
         import threading
         if not threading.current_thread().name.startswith(_target):
-            return
+            return False
     kind, value = rule
     if kind == "count":
         _hits[name] = _hits.get(name, 0) + 1
         fire = _hits[name] == value
     else:
         fire = _rng.random() < value
-    if fire:
-        if kind == "count":
-            _remember(name)
+    if fire and kind == "count":
+        _remember(name)
+    return fire
+
+
+def hit(name):
+    if _fires(name):
         log.critical("FAILPOINT %s: el proceso termina de forma abrupta", name)
         _handler()
+
+def duplicate(name, what="") -> bool:
+    if _fires(name):
+        log.warning("FAILPOINT %s: el mensaje se publica dos veces %s", name, what)
+        return True
+    return False

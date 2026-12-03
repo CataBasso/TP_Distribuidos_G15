@@ -45,7 +45,10 @@ class HeartbeatClient:
         message = f"PING {seq}".encode()
         for node in nodes:
             try:
-                self.sock.sendto(message, self._address_of(node))
+                sent = self.sock.sendto(message, self._address_of(node))
+                if sent != len(message):
+                    logger.debug("ping_send", LogResult.fail, "node", node,
+                                 "error", f"enviados {sent} de {len(message)} bytes")
             except OSError as e:
                 logger.debug("ping_send", LogResult.fail, "node", node, "error", e)
 
