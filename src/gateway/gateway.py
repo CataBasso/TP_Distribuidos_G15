@@ -129,9 +129,9 @@ class Gateway:
 
     #Crea la sesión con un client_id nuevo
     def _register(self, conn) -> ClientSession:
-        n = next(self._next_n)
-        session = ClientSession(conn, (self.gw_id, n))
         with self._sessions_lock:
+            n = next(self._next_n)
+            session = ClientSession(conn, (self.gw_id, n))
             self._sessions[n] = session
         return session
 

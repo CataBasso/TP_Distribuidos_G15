@@ -7,16 +7,10 @@ from common.ft.ids import client_key, parse_client_key
 from common.ft.store import StateStore
 
 log = logging.getLogger(__name__)
-DONE_KEPT = 2000       # clientes terminados que se recuerdan (para ignorar mensajes tardíos)
-ANNOUNCE_DONE = 64     # terminados que se vuelven a anunciar al arrancar, por si otra réplica no se enteró
+DONE_KEPT = 2000      
+ANNOUNCE_DONE = 64     
 
 
-#EOF por cobertura entre réplicas. Varias réplicas de una etapa consumen de la misma cola y cada batch
-#lo procesa una sola. Un cliente termina en esta etapa cuando entre todas las réplicas procesaron todos
-#los batch_id de 0 a total-1 (total viene en el EOF que llega a una de ellas). Cada réplica anuncia por
-#el exchange de control los rangos de batch_id que procesó; cuando la unión de los suyos y los ajenos
-#cubre todo, la réplica que recibió el EOF (holds) lo publica hacia adelante. Todo el estado se persiste
-#(StateStore) para que una réplica que se cae y vuelve sepa qué había procesado.
 class BatchEof:
     def __init__(self, stage: str, replica_id: int, send_control, on_complete, state_dir=None,
                  emit_all: bool = False, **journal_kw):
@@ -24,11 +18,11 @@ class BatchEof:
         self.send_control = send_control
         self.on_complete = on_complete
         self.emit_all = emit_all
-        self.own = {}        # ck -> batch_id procesados por esta réplica
-        self.total = {}      # ck -> cantidad total de batches (sabida por el EOF)
-        self.holds = set()   # ck cuyo EOF llegó a esta réplica: ella lo publica al completarse
-        self.done = {}       # ck -> total, clientes terminados en esta etapa
-        self.others = {}     # ck -> batch_id que anunciaron las otras réplicas (no se persiste: se pide al arrancar)
+        self.own = {}       
+        self.total = {}     
+        self.holds = set()  
+        self.done = {}     
+        self.others = {}    
         self.aborted = BoundedSet()
         self.store = StateStore(state_dir, self._apply, self._dump, self._load, **journal_kw)
         self.store.recover()

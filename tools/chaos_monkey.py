@@ -117,8 +117,8 @@ def kill(names, dry_run=False, runner=None):
     run = runner or _docker
     for n in names:
         print(f"[chaos] kill -9 {n}", flush=True)
-        if not dry_run:
-            run(["kill", "-s", "KILL", n])
+    if names and not dry_run:
+        run(["kill", "-s", "KILL"] + list(names))    
 
 
 def main(argv=None):
